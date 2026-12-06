@@ -151,7 +151,7 @@ resource "aws_launch_template" "consumer" {
 
   tag_specifications {
     resource_type = "volume"
-    tags         = local.sensitive_tags
+    tags           = local.sensitive_tags
   }
 
   tags = local.noncompliant_tags
