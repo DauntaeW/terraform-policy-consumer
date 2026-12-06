@@ -83,7 +83,7 @@ jobs:
 
             terraform -chdir="${DIR}" init \
               -backend=false \
-              -input=false \
+              -input=false
 
             terraform -chdir="${DIR}" validate -no-color
 
