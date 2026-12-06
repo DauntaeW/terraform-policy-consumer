@@ -1,0 +1,264 @@
+
+name: Terraform Policy Consumer CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-consumer-validation:
+    name: Consumer Terraform and Policy Validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    env:
+      AWS_ACCESS_KEY_ID: testing
+      AWS_SECRET_ACCESS_KEY: testing
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_EC2_METADATA_DISABLED: true
+
+    steps:
+      - name: Checkout consumer repository
+        uses: actions/checkout@v7
+
+      - name: Checkout released policy engine
+        uses: actions/checkout@v7
+        with:
+          repository: DauntaeW/policy-as-code-engine
+          ref: 8e97111ab974f36b0c4d28e179104f64c8a7a770
+          path: policy-engine
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+
+      - name: Install Conftest
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION="0.71.1"
+          ARCHIVE="conftest_${VERSION}_Linux_x86_64.tar.gz"
+          RELEASE_URL="https://github.com/open-policy-agent/conftest/releases/download/v${VERSION}"
+
+          curl -fsSLO "${RELEASE_URL}/${ARCHIVE}"
+          curl -fsSLO "${RELEASE_URL}/checksums.txt"
+
+          awk -v archive="$ARCHIVE" '$2 == archive' checksums.txt |
+            sha256sum --check
+
+          tar -xzf "${ARCHIVE}" conftest
+          sudo install -m 0755 conftest /usr/local/bin/conftest
+
+      - name: Verify tool versions
+        run: |
+          terraform version
+          conftest --version
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive examples
+
+      - name: Generate Terraform plans
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for FIXTURE in compliant noncompliant; do
+            echo "Processing ${FIXTURE} fixture..."
+
+            DIR="examples/${FIXTURE}"
+
+            terraform -chdir="${DIR}" init \
+              -backend=false \
+              -input=false \
+
+            terraform -chdir="${DIR}" validate -no-color
+
+            terraform -chdir="${DIR}" plan \
+              -refresh=false \
+              -input=false \
+              -no-color \
+              -out=tfplan
+
+            terraform -chdir="${DIR}" show -json tfplan \
+              > "${DIR}/tfplan.json"
+
+            test -s "${DIR}/tfplan.json"
+
+            echo "${FIXTURE} Terraform plan generated."
+          done
+
+      - name: Evaluate compliant fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PLAN="examples/compliant/tfplan.json"
+
+          run_compliant_policy() {
+            local CATEGORY="$1"
+            local POLICY_DIR="policy-engine/policies/${CATEGORY}"
+            local RESULT="${RUNNER_TEMP}/compliant-${CATEGORY}.json"
+
+            local -a EXTRA_ARGS=()
+
+            if [[ "${CATEGORY}" == "encryption" ]]; then
+              EXTRA_ARGS+=(--data policy-engine/policies/encryption/data)
+            fi
+
+            echo "Evaluating compliant ${CATEGORY} policies..."
+
+            if ! conftest test "${PLAN}" \
+              --policy "${POLICY_DIR}" \
+              "${EXTRA_ARGS[@]}" \
+              --output json > "${RESULT}"; then
+              echo "::error::Compliant ${CATEGORY} policy evaluation failed."
+              jq . "${RESULT}" || true
+              exit 1
+            fi
+
+            jq -e 'type == "array"' "${RESULT}" > /dev/null
+
+            EXCEPTIONS=$(jq '
+              [.[] | (.exceptions // [])[]] | length
+            ' "${RESULT}")
+
+            FAILURES=$(jq '
+              [.[] | (.failures // [])[]] | length
+            ' "${RESULT}")
+
+            if [[ "${EXCEPTIONS}" -ne 0 ]]; then
+              echo "::error::${CATEGORY} produced ${EXCEPTIONS} evaluation exceptions."
+              jq . "${RESULT}"
+              exit 1
+            fi
+
+            if [[ "${FAILURES}" -ne 0 ]]; then
+              echo "::error::${CATEGORY} produced ${FAILURES} unexpected findings."
+              jq . "${RESULT}"
+              exit 1
+            fi
+
+            echo "${CATEGORY}: zero findings, zero exceptions."
+          }
+
+          run_compliant_policy network
+          run_compliant_policy encryption
+          run_compliant_policy governance
+
+      - name: Verify noncompliant fixture denials
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PLAN="examples/noncompliant/tfplan.json"
+
+          run_noncompliant_policy() {
+            local CATEGORY="$1"
+            local POLICY_DIR="policy-engine/policies/${CATEGORY}"
+            local RESULT="${RUNNER_TEMP}/noncompliant-${CATEGORY}.json"
+
+            local -a EXTRA_ARGS=()
+            local -a EXPECTED_IDS=()
+
+            case "${CATEGORY}" in
+              network)
+                EXPECTED_IDS=(
+                  AWS-NET-001
+                  AWS-NET-002
+                  AWS-NET-003
+                  AWS-NET-004
+                )
+                ;;
+              encryption)
+                EXPECTED_IDS=(
+                  AWS-ENC-001
+                  AWS-ENC-002
+                  AWS-ENC-003
+                  AWS-ENC-004
+                )
+                EXTRA_ARGS+=(
+                  --data policy-engine/policies/encryption/data
+                )
+                ;;
+              governance)
+                EXPECTED_IDS=(
+                  AWS-GOV-001
+                  AWS-GOV-002
+                  AWS-GOV-003
+                  AWS-GOV-004
+                )
+                ;;
+            esac
+
+            echo "Evaluating noncompliant ${CATEGORY} policies..."
+
+            set +e
+            conftest test "${PLAN}" \
+              --policy "${POLICY_DIR}" \
+              "${EXTRA_ARGS[@]}" \
+              --output json > "${RESULT}"
+            CONFTEST_EXIT_CODE=$?
+            set -e
+
+            if [[ "${CONFTEST_EXIT_CODE}" -eq 0 ]]; then
+              echo "::error::Expected ${CATEGORY} policy denials, but Conftest passed."
+              exit 1
+            fi
+
+            jq -e 'type == "array"' "${RESULT}" > /dev/null
+
+            EXCEPTIONS=$(jq '
+              [.[] | (.exceptions // [])[]] | length
+            ' "${RESULT}")
+
+            if [[ "${EXCEPTIONS}" -ne 0 ]]; then
+              echo "::error::${CATEGORY} produced ${EXCEPTIONS} evaluation exceptions."
+              jq . "${RESULT}"
+              exit 1
+            fi
+
+            for POLICY_ID in "${EXPECTED_IDS[@]}"; do
+              COUNT=$(jq \
+                --arg id "${POLICY_ID}" \
+                '[
+                  .[]
+                  | (.failures // [])[]
+                  | select(.metadata.policy_id? == $id)
+                ] | length' "${RESULT}")
+
+              echo "${POLICY_ID}: ${COUNT} findings"
+
+              if [[ "${COUNT}" -eq 0 ]]; then
+                echo "::error::Expected denial from ${POLICY_ID}, but none was found."
+                jq . "${RESULT}"
+                exit 1
+              fi
+            done
+
+            echo "${CATEGORY}: all expected policy denials verified."
+          }
+
+          run_noncompliant_policy network
+          run_noncompliant_policy encryption
+          run_noncompliant_policy governance
+
+      - name: Consumer integration summary
+        run: |
+          echo "Consumer policy integration validation passed."
+          echo "Engine commit: 8e97111ab974f36b0c4d28e179104f64c8a7a770"
+          echo "Compliant fixture: zero findings."
+          echo "Noncompliant fixture: all 12 policy IDs denied."
