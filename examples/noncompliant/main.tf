@@ -40,46 +40,46 @@ resource "aws_security_group" "consumer" {
   vpc_id      = "vpc-0123456789abcdef0"
 
   ingress {
-    description = "Public SSH"
-    protocol    = "tcp"
-    from_port   = 22
-    to_port     = 22
+    description      = "Public SSH"
+    protocol         = "tcp"
+    from_port        = 22
+    to_port          = 22
     cidr_blocks      = ["0.0.0.0/0"]
     ipv6_cidr_blocks = ["::/0"]
   }
 
   ingress {
-    description = "Public RDP"
-    protocol    = "tcp"
-    from_port   = 3389
-    to_port     = 3389
+    description      = "Public RDP"
+    protocol         = "tcp"
+    from_port        = 3389
+    to_port          = 3389
     cidr_blocks      = ["0.0.0.0/0"]
     ipv6_cidr_blocks = ["::/0"]
   }
 
   ingress {
-    description = "Public PostgreSQL"
-    protocol    = "tcp"
-    from_port   = 5432
-    to_port     = 5432
+    description      = "Public PostgreSQL"
+    protocol         = "tcp"
+    from_port        = 5432
+    to_port          = 5432
     cidr_blocks      = ["0.0.0.0/0"]
     ipv6_cidr_blocks = ["::/0"]
   }
 
   ingress {
-    description = "Public MySQL"
-    protocol    = "tcp"
-    from_port   = 3306
-    to_port     = 3306
+    description      = "Public MySQL"
+    protocol         = "tcp"
+    from_port        = 3306
+    to_port          = 3306
     cidr_blocks      = ["0.0.0.0/0"]
     ipv6_cidr_blocks = ["::/0"]
   }
 
   ingress {
-    description = "Public SQL Server"
-    protocol    = "tcp"
-    from_port   = 1433
-    to_port     = 1433
+    description      = "Public SQL Server"
+    protocol         = "tcp"
+    from_port        = 1433
+    to_port          = 1433
     cidr_blocks      = ["0.0.0.0/0"]
     ipv6_cidr_blocks = ["::/0"]
   }
@@ -151,7 +151,7 @@ resource "aws_launch_template" "consumer" {
 
   tag_specifications {
     resource_type = "volume"
-    tags           = local.sensitive_tags
+    tags          = local.sensitive_tags
   }
 
   tags = local.noncompliant_tags
