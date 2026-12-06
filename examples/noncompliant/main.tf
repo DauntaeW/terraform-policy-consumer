@@ -167,7 +167,7 @@ resource "aws_s3_bucket" "consumer" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "consumer" {
-  bucket = aws_s3_bucket.consumer.id
+  bucket = aws_s3_bucket.consumer.bucket
 
   rule {
     apply_server_side_encryption_by_default {
@@ -178,12 +178,12 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "consumer" {
 }
 
 resource "aws_s3_bucket_acl" "consumer" {
-  bucket = aws_s3_bucket.consumer.id
+  bucket = aws_s3_bucket.consumer.bucket
   acl    = "public-read"
 }
 
 resource "aws_s3_bucket_policy" "consumer" {
-  bucket = aws_s3_bucket.consumer.id
+  bucket = aws_s3_bucket.consumer.bucket
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -199,7 +199,7 @@ resource "aws_s3_bucket_policy" "consumer" {
 }
 
 resource "aws_s3_bucket_public_access_block" "consumer" {
-  bucket = aws_s3_bucket.consumer.id
+  bucket = aws_s3_bucket.consumer.bucket
 
   block_public_acls       = false
   ignore_public_acls      = false
