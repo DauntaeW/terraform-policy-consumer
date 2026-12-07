@@ -31,7 +31,7 @@ jobs:
       - name: Checkout consumer repository
         uses: actions/checkout@v7
 
-            - name: Checkout released policy engine
+      - name: Checkout released policy engine
         uses: actions/checkout@v7
         with:
           repository: DauntaeW/policy-as-code-engine

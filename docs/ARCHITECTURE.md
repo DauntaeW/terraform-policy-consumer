@@ -82,7 +82,7 @@ The workflow explicitly supplies this directory to Conftest using `--data`.
 
 ## 5. Policy coverage
 
-The integration evaluates all 13 policies in the v1.1.0, distributed across three categories.
+The v1.1.0 engine contains 13 policies across three categories. The existing baseline fixtures explicitly assert findings for 12 policy IDs. AWS-ENC-005 receives dedicated integration coverage through the controlled policy-evolution test.
 
 | Category | Policy IDs | Coverage |
 |---|---|---|
