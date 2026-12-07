@@ -39,23 +39,34 @@ jobs:
           path: policy-engine
           persist-credentials: false
 
-      - name: Verify policy engine revision
+      - name: Checkout v1.0.0 policy engine baseline
+        uses: actions/checkout@v7
+        with:
+          repository: DauntaeW/policy-as-code-engine
+          ref: 8e97111ab974f36b0c4d28e179104f64c8a7a770
+          path: policy-engine-v1.0.0
+          persist-credentials: false
+  
+      - name: Verify policy engine revisions
         shell: bash
         run: |
           set -euo pipefail
 
-          EXPECTED_COMMIT="81d2a5abe9e3af4f25d887fb10d7dc9edf598992"
-          ACTUAL_COMMIT="$(git -C policy-engine rev-parse HEAD)"
+          V1_0_EXPECTED="8e97111ab974f36b0c4d28e179104f64c8a7a770"
+          V1_1_EXPECTED="81d2a5abe9e3af4f25d887fb10d7dc9edf598992"
 
-          if [[ "${ACTUAL_COMMIT}" != "${EXPECTED_COMMIT}" ]]; then
-            echo "::error::Policy engine commit does not match the expected release."
-            exit 1
-          fi
+          V1_0_ACTUAL="$(git -C policy-engine-v1.0.0 rev-parse HEAD)"
+          V1_1_ACTUAL="$(git -C policy-engine rev-parse HEAD)"
 
+          test "${V1_0_ACTUAL}" = "${V1_0_EXPECTED}"
+          test "${V1_1_ACTUAL}" = "${V1_1_EXPECTED}"
+
+          test ! -f policy-engine-v1.0.0/policies/encryption/aws_enc_005.rego
           test -f policy-engine/policies/encryption/aws_enc_005.rego
 
-          echo "Policy engine revision verified: ${ACTUAL_COMMIT}"
-          echo "AWS-ENC-005 is present."
+          echo "v1.0.0 baseline verified: ${V1_0_ACTUAL}"
+          echo "v1.1.0 upgraded engine verified: ${V1_1_ACTUAL}"
+          echo "AWS-ENC-005 absent in v1.0.0 and present in v1.1.0."
 
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v4
@@ -94,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          for FIXTURE in compliant noncompliant; do
+          for FIXTURE in compliant noncompliant policy-evolution; do
             echo "Processing ${FIXTURE} fixture..."
 
             DIR="examples/${FIXTURE}"
@@ -274,6 +285,120 @@ jobs:
           run_noncompliant_policy encryption
           run_noncompliant_policy governance
 
+      - name: Verify controlled policy evolution
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PLAN="examples/policy-evolution/tfplan.json"
+
+          run_policy_evaluation() {
+            local ENGINE="$1"
+            local CATEGORY="$2"
+            local EXPECTED="$3"
+
+            local POLICY_DIR="${ENGINE}/policies/${CATEGORY}"
+            local RESULT="${RUNNER_TEMP}/evolution-${ENGINE##*/}-${CATEGORY}.json"
+
+            local -a EXTRA_ARGS=()
+
+            if [[ "${CATEGORY}" == "encryption" ]]; then
+              EXTRA_ARGS+=(--data "${ENGINE}/policies/encryption/data")
+            fi
+
+            echo "Evaluating ${CATEGORY} using ${ENGINE}..."
+
+            set +e
+            conftest test "${PLAN}" \
+              --policy "${POLICY_DIR}" \
+              "${EXTRA_ARGS[@]}" \
+              --output json > "${RESULT}"
+            CONFTEST_EXIT_CODE=$?
+            set -e
+
+            jq -e 'type == "array"' "${RESULT}" > /dev/null
+
+            EXCEPTIONS=$(jq '[.[] | (.exceptions // [])[]] | length' "${RESULT}")
+            FAILURES=$(jq '[.[] | (.failures // [])[]] | length' "${RESULT}")
+
+            if [[ "${EXCEPTIONS}" -ne 0 ]]; then
+              echo "::error::${ENGINE} ${CATEGORY} produced evaluation exceptions."
+              jq . "${RESULT}"
+              exit 1
+            fi
+
+            if [[ "${EXPECTED}" == "compliant" ]]; then
+              if [[ "${CONFTEST_EXIT_CODE}" -ne 0 || "${FAILURES}" -ne 0 ]]; then
+                echo "::error::Expected zero findings using ${ENGINE}."
+                jq . "${RESULT}"
+                exit 1
+              fi
+
+              echo "${ENGINE} ${CATEGORY}: zero findings."
+              return
+            fi
+
+            ENC005_COUNT=$(jq '
+              [
+                .[]
+                | (.failures // [])[]
+                | select(.metadata.policy_id? == "AWS-ENC-005")
+              ] | length
+            ' "${RESULT}")
+
+            if [[ "${CATEGORY}" == "encryption" ]]; then
+              if [[ "${CONFTEST_EXIT_CODE}" -eq 0 ||
+                    "${FAILURES}" -ne 1 ||
+                    "${ENC005_COUNT}" -ne 1 ]]; then
+                echo "::error::Expected exactly one AWS-ENC-005 finding."
+                jq . "${RESULT}"
+                exit 1
+              fi
+
+              echo "AWS-ENC-005: exactly one finding."
+            else
+              if [[ "${CONFTEST_EXIT_CODE}" -ne 0 || "${FAILURES}" -ne 0 ]]; then
+                echo "::error::Unexpected ${CATEGORY} finding under v1.1.0."
+                jq . "${RESULT}"
+                exit 1
+              fi
+
+              echo "${CATEGORY}: zero unrelated findings."
+            fi
+          }
+
+          echo "=== Baseline: policy engine v1.0.0 ==="
+
+          for CATEGORY in network encryption governance; do
+            run_policy_evaluation \
+              "policy-engine-v1.0.0" \
+              "${CATEGORY}" \
+              "compliant"
+          done
+
+          echo "=== Upgrade: policy engine v1.1.0 ==="
+
+          run_policy_evaluation \
+            "policy-engine" \
+            "network" \
+            "compliant"
+
+          run_policy_evaluation \
+            "policy-engine" \
+            "encryption" \
+            "noncompliant"
+
+          run_policy_evaluation \
+            "policy-engine" \
+            "governance" \
+            "compliant"
+
+          echo "Controlled policy evolution verified."
+          echo "Same Terraform plan evaluated against both engine revisions."
+          echo "v1.0.0: zero findings."
+          echo "v1.1.0: exactly one AWS-ENC-005 finding."
+          echo "No unrelated findings or evaluation exceptions."
+
       - name: Consumer integration summary
         run: |
           echo "Consumer policy integration validation passed."
@@ -281,4 +406,4 @@ jobs:
           echo "Engine commit: 81d2a5abe9e3af4f25d887fb10d7dc9edf598992"
           echo "Compliant fixture: zero findings."
           echo "Noncompliant fixture: all 12 existing policy IDs denied."
-          echo "AWS-ENC-005: available; dedicated evolution test follows in Step 10."
+          echo "Policy evolution: v1.0.0 passes; v1.1.0 detects AWS-ENC-005."
