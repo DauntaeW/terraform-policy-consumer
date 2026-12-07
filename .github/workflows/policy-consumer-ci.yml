@@ -31,13 +31,31 @@ jobs:
       - name: Checkout consumer repository
         uses: actions/checkout@v7
 
-      - name: Checkout released policy engine
+            - name: Checkout released policy engine
         uses: actions/checkout@v7
         with:
           repository: DauntaeW/policy-as-code-engine
-          ref: 8e97111ab974f36b0c4d28e179104f64c8a7a770
+          ref: 81d2a5abe9e3af4f25d887fb10d7dc9edf598992
           path: policy-engine
           persist-credentials: false
+
+      - name: Verify policy engine revision
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          EXPECTED_COMMIT="81d2a5abe9e3af4f25d887fb10d7dc9edf598992"
+          ACTUAL_COMMIT="$(git -C policy-engine rev-parse HEAD)"
+
+          if [[ "${ACTUAL_COMMIT}" != "${EXPECTED_COMMIT}" ]]; then
+            echo "::error::Policy engine commit does not match the expected release."
+            exit 1
+          fi
+
+          test -f policy-engine/policies/encryption/aws_enc_005.rego
+
+          echo "Policy engine revision verified: ${ACTUAL_COMMIT}"
+          echo "AWS-ENC-005 is present."
 
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v4
@@ -259,6 +277,8 @@ jobs:
       - name: Consumer integration summary
         run: |
           echo "Consumer policy integration validation passed."
-          echo "Engine commit: 8e97111ab974f36b0c4d28e179104f64c8a7a770"
+          echo "Engine release: v1.1.0"
+          echo "Engine commit: 81d2a5abe9e3af4f25d887fb10d7dc9edf598992"
           echo "Compliant fixture: zero findings."
-          echo "Noncompliant fixture: all 12 policy IDs denied."
+          echo "Noncompliant fixture: all 12 existing policy IDs denied."
+          echo "AWS-ENC-005: available; dedicated evolution test follows in Step 10."

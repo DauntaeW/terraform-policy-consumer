@@ -19,11 +19,11 @@ This repository demonstrates a decoupled policy-consumption model:
 
 **Policy engine:** [DauntaeW/policy-as-code-engine](https://github.com/DauntaeW/policy-as-code-engine)
 
-**Consumed release:** [`v1.0.0`](https://github.com/DauntaeW/policy-as-code-engine/releases/tag/v1.0.0)
+**Consumed release:** [`v1.1.0`](https://github.com/DauntaeW/policy-as-code-engine/releases/tag/v1.1.0)
 
 **Pinned engine commit:**
 
-`8e97111ab974f36b0c4d28e179104f64c8a7a770`
+`81d2a5abe9e3af4f25d887fb10d7dc9edf598992`
 
 ## Architecture
 
@@ -61,7 +61,7 @@ The engine's Rego policies are not copied into this repository. GitHub Actions c
 
 ## Policy Coverage
 
-The integration evaluates all 12 policies distributed across three categories.
+The consumed v1.1.0 engine contains 13 policies across three categories. The existing baseline fixtures currently assert findings for 12 policy IDs. AWS-ENC-005 is introduced into the consumer's controlled policy-evolution test in Phase 4.
 
 | Category | Policy IDs | Enforcement Focus |
 |---|---|---|
@@ -111,7 +111,7 @@ Validation includes:
 | Terraform | `1.15.8` |
 | AWS Provider | `6.73.0` |
 | Conftest | `0.71.1` |
-| Policy Engine | `v1.0.0` pinned by commit SHA |
+| Policy Engine | `v1.1.0` pinned by commit SHA |
 
 ### Verified CI Evidence
 

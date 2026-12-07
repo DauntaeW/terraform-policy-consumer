@@ -63,7 +63,7 @@ terraform-policy-consumer
 
 The workflow checks out the engine using this immutable commit:
 
-`8e97111ab974f36b0c4d28e179104f64c8a7a770`
+`81d2a5abe9e3af4f25d887fb10d7dc9edf598992`
 
 The checkout is performed using `actions/checkout` with the engine repository and commit SHA explicitly specified.
 
@@ -82,12 +82,12 @@ The workflow explicitly supplies this directory to Conftest using `--data`.
 
 ## 5. Policy coverage
 
-The integration evaluates all 12 policies distributed across three categories.
+The integration evaluates all 13 policies in the v1.1.0, distributed across three categories.
 
 | Category | Policy IDs | Coverage |
 |---|---|---|
 | Network | `AWS-NET-001` – `AWS-NET-004` | Unrestricted SSH, RDP, database ingress, and public S3 exposure |
-| Encryption | `AWS-ENC-001` – `AWS-ENC-004` | EBS, S3, RDS encryption, and approved customer-managed KMS keys |
+| Encryption | `AWS-ENC-001` – `AWS-ENC-005` | EBS, S3, RDS encryption, approved customer-managed KMS keys, and EFS |
 | Governance | `AWS-GOV-001` – `AWS-GOV-004` | Required tags, naming conventions, allowed environments, and non-empty tag values |
 
 The engine repository remains the authoritative source for policy definitions and detailed policy contracts.

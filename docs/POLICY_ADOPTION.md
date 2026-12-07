@@ -12,11 +12,11 @@ https://github.com/DauntaeW/policy-as-code-engine
 
 Current engine release:
 
-`v1.0.0`
+`v1.1.0`
 
 Current pinned engine commit:
 
-`8e97111ab974f36b0c4d28e179104f64c8a7a770`
+`81d2a5abe9e3af4f25d887fb10d7dc9edf598992`
 
 ## 2. Adoption model
 
@@ -42,7 +42,7 @@ The consumer workflow uses a separate checkout step:
   uses: actions/checkout@v7
   with:
     repository: DauntaeW/policy-as-code-engine
-    ref: 8e97111ab974f36b0c4d28e179104f64c8a7a770
+    ref: 81d2a5abe9e3af4f25d887fb10d7dc9edf598992
     path: policy-engine
     persist-credentials: false
 ```
@@ -205,7 +205,7 @@ Those capabilities require additional integrations and operational controls beyo
 ## 10. Authoritative references
 
 - [Policy-as-Code Engine](https://github.com/DauntaeW/policy-as-code-engine)
-- [Policy Engine v1.0.0 Release](https://github.com/DauntaeW/policy-as-code-engine/releases/tag/v1.0.0)
+- [Policy Engine v1.1.0 Release](https://github.com/DauntaeW/policy-as-code-engine/releases/tag/v1.1.0)
 - [Consumer CI Workflow](../.github/workflows/policy-consumer-ci.yml)
 - [Compliant Terraform Fixture](../examples/compliant/main.tf)
 - [Noncompliant Terraform Fixture](../examples/noncompliant/main.tf)
