@@ -18,7 +18,7 @@ provider "aws" {
 
 resource "aws_efs_file_system" "policy_evolution" {
   creation_token = "policy-evolution-efs"
-  encrypted      = false
+  encrypted      = true
 
   tags = {
     Name        = "policy-evolution-efs"

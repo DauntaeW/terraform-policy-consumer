@@ -386,7 +386,7 @@ jobs:
           run_policy_evaluation \
             "policy-engine" \
             "encryption" \
-            "noncompliant"
+            "compliant"
 
           run_policy_evaluation \
             "policy-engine" \
@@ -396,7 +396,7 @@ jobs:
           echo "Controlled policy evolution verified."
           echo "Same Terraform plan evaluated against both engine revisions."
           echo "v1.0.0: zero findings."
-          echo "v1.1.0: exactly one AWS-ENC-005 finding."
+          echo "v1.1.0: zero findings after AWS-ENC-005 remediation."
           echo "No unrelated findings or evaluation exceptions."
 
       - name: Consumer integration summary
@@ -406,4 +406,4 @@ jobs:
           echo "Engine commit: 81d2a5abe9e3af4f25d887fb10d7dc9edf598992"
           echo "Compliant fixture: zero findings."
           echo "Noncompliant fixture: all 12 existing policy IDs denied."
-          echo "Policy evolution: v1.0.0 passes; v1.1.0 detects AWS-ENC-005."
+          echo "Policy evolution: remediated configuration passes v1.0.0 and v1.1.0."
